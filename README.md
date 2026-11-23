@@ -102,6 +102,16 @@ docker exec -u postgres ksinia-pg /docker-entrypoint-initdb.d/app-databases.sh
 SRC_URL=postgres://... DST_URL=postgres://... scripts/pg-copy.sh
 ```
 
+### Deploy hooks
+
+`updater` runs the tasks in `config/updater.yaml` when CI calls its hook URL, and `watchdog-hook` does the same with `config/watchdog-hook.yaml`. Each reads its file once, at start, through a single-file mount that keeps showing the old file after `git pull`. After changing either file, restart its container on the server:
+
+```shell
+docker compose restart updater watchdog-hook
+```
+
+A task that recreates a container nginx proxies to ends with `nginx -s reload`, because nginx resolves an upstream name only when it loads its configuration.
+
 ### Zabbix Agent
 
 Zabbix Agent setup for monitored hosts is in the separate file, `docker-compose-zabbix-agent.yml`.

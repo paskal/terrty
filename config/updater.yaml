@@ -1,8 +1,11 @@
+# A task that recreates a container nginx proxies to ends with an nginx reload: nginx resolves
+# an upstream name once, when it loads its configuration, and a recreated container can come
+# back on another address.
 tasks:
   - name: zabbix
     command: |
       echo "update Zabbix after server rebuild"
-      ssh opc@terrty.net "cd /home/opc/terrty && docker compose pull zabbix-server zabbix-web zabbix-agent &&  docker compose up -d zabbix-server zabbix-web zabbix-agent"
+      ssh opc@terrty.net "cd /home/opc/terrty && docker compose pull zabbix-server zabbix-web zabbix-agent &&  docker compose up -d zabbix-server zabbix-web zabbix-agent && docker exec nginx nginx -s reload"
   - name: ksinia-cv
     command: |
       echo "update ksinia.net/cv/"
@@ -18,10 +21,10 @@ tasks:
   - name: lhci
     command: |
       echo "update LHCI server after image rebuild"
-      ssh opc@terrty.net "cd /home/opc/terrty && docker compose pull lhci && docker compose up -d lhci"
+      ssh opc@terrty.net "cd /home/opc/terrty && docker compose pull lhci && docker compose up -d lhci && docker exec nginx nginx -s reload"
   - name: er
     command: |
-      ssh opc@terrty.net "cd /home/opc/terrty && docker compose -f docker-compose-er.yml pull && docker compose -f docker-compose-er.yml up -d"
+      ssh opc@terrty.net "cd /home/opc/terrty && docker compose -f docker-compose-er.yml pull && docker compose -f docker-compose-er.yml up -d && docker exec er-proxy nginx -s reload"
   - name: pull-code
     command: |
       echo "update code used for terrty.net"
