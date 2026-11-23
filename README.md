@@ -2,7 +2,7 @@
 
 Source code for different (mostly, monitoring) services running on <https://terrty.net> which is primarily my blog.
 
-Contains Zabbix Server [![Image Size](https://img.shields.io/docker/image-size/paskal/zabbix-server-mysql)](https://hub.docker.com/r/paskal/zabbix-server-mysql), Plausible, Remark42, Adminer, Newscope, Lighthouse CI, a small answers store for private pages, and Nginx serving https://terrty.net and https://ksinia.net, together with their databases (MySQL, PostgreSQL, ClickHouse).
+Contains Zabbix Server [![Image Size](https://img.shields.io/docker/image-size/paskal/zabbix-server-mysql)](https://hub.docker.com/r/paskal/zabbix-server-mysql), Plausible, Remark42, Adminer, Newscope, Lighthouse CI, a small answers store for private pages, and Nginx serving https://terrty.net and https://ksinia.net, together with their databases (MySQL, PostgreSQL, ClickHouse), and a PostgreSQL server for applications hosted elsewhere.
 
 For IPv6 work on Oracle Linux inside Oracle Cloud run:
 
@@ -10,8 +10,11 @@ For IPv6 work on Oracle Linux inside Oracle Cloud run:
 sudo firewall-cmd --zone=public --add-port=80/tcp --permanent
 sudo firewall-cmd --zone=public --add-port=443/tcp --permanent
 sudo firewall-cmd --zone=public --add-port=443/udp --permanent
+sudo firewall-cmd --zone=public --add-port=25432/tcp --permanent
 sudo firewall-cmd --reload
 ```
+
+Over IPv4 Docker publishes these ports past firewalld by itself.
 
 The Zabbix server port 10051 stays out of the public zone: Docker publishes it past firewalld, so agent addresses are allow-listed in the `DOCKER-USER` chain with firewalld direct rules (`sudo firewall-cmd --permanent --direct --get-all-rules`).
 
@@ -61,6 +64,43 @@ docker compose up -d --build rodnya-api
 ```
 
 The image is built on the server, so rerun the last command after changing its code.
+
+### PostgreSQL for applications hosted elsewhere
+
+`ksinia-pg` is a PostgreSQL 19 server for the ksinia.net applications, which run on other hosts and connect over the internet with a URL of the form
+
+```
+postgres://<name>:<password>@pg.ksinia.net:25432/<name>
+```
+
+It is the only database here with a published port, so `config/ksinia-pg/pg_hba.conf` keeps the rules short: TLS only, every role reaches just the database that carries its name, and the superuser has no network login at all. Administration goes through the container:
+
+```shell
+docker exec -it -u postgres ksinia-pg psql
+```
+
+The server presents the `*.ksinia.net` certificate that `le-dns-updater-ksinia` keeps renewing. `config/ksinia-pg/tls-entrypoint.sh` gives PostgreSQL its own copy and reloads it within ten minutes of a renewal, so clients can use `sslmode=verify-full`.
+
+Setup after cloning, with one `APP_PASSWORD_<name>` line per database:
+
+```shell
+mkdir -p private/environment
+(umask 077; { echo "POSTGRES_PASSWORD=$(openssl rand -hex 24)"; echo "APP_PASSWORD_myapp=$(openssl rand -hex 24)"; } > private/environment/ksinia-pg.env)
+docker compose up -d ksinia-pg
+```
+
+The first start creates a role and a database for every such line. To add one later, or to change a password, edit the file and run:
+
+```shell
+docker compose up -d ksinia-pg
+docker exec -u postgres ksinia-pg /docker-entrypoint-initdb.d/app-databases.sh
+```
+
+`scripts/pg-copy.sh` moves an existing database in: it copies the `public` schema from one connection URL to another and fails unless the source stayed unchanged during the run and both sides then hold the same rows, sequences and schema. It needs only Docker, on any machine that can reach both databases:
+
+```shell
+SRC_URL=postgres://... DST_URL=postgres://... scripts/pg-copy.sh
+```
 
 ### Zabbix Agent
 

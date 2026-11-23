@@ -426,6 +426,49 @@ services:
       # one append-only log per page, owned by uid 65534 the image runs as
       - ./private/rodnya-data:/srv/var
 
+  # PostgreSQL for the ksinia.net applications, the only database here that is reachable from
+  # the internet: TLS only, one role per database, no superuser login over the network
+  # (config/ksinia-pg/pg_hba.conf)
+  ksinia-pg:
+    image: postgres:19
+    container_name: ksinia-pg
+    hostname: ksinia-pg
+    restart: always
+    logging: *default-logging
+    # copies the site certificate for the postgres user and reloads the server when it is renewed
+    entrypoint: ["/usr/local/bin/tls-entrypoint.sh"]
+    command:
+      - postgres
+      - -c
+      - hba_file=/etc/postgresql/pg_hba.conf
+      - -c
+      - ssl=on
+      - -c
+      - ssl_cert_file=/etc/ssl/postgresql/server.crt
+      - -c
+      - ssl_key_file=/etc/ssl/postgresql/server.key
+    # POSTGRES_PASSWORD, which the image needs to initialise an empty data directory and nothing
+    # can log in with, and one APP_PASSWORD_<name> per application database
+    # (config/ksinia-pg/app-databases.sh)
+    env_file: private/environment/ksinia-pg.env
+    environment:
+      - TZ=UTC
+      # *.ksinia.net, so clients verify the server as pg.ksinia.net
+      - TLS_CERT_NAME=ksinia.net
+    ports:
+      - "25432:5432"
+    volumes:
+      - ksinia-pg-data:/var/lib/postgresql
+      - ./config/ksinia-pg/tls-entrypoint.sh:/usr/local/bin/tls-entrypoint.sh:ro
+      - ./config/ksinia-pg/pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./config/ksinia-pg/app-databases.sh:/docker-entrypoint-initdb.d/app-databases.sh:ro
+      # certificate folder from le-dns-updater
+      - ./private/le-dns-updater/certificates:/certs:ro
+    healthcheck:
+      # as the postgres user: a probe by root fails peer authentication and logs it every time
+      test: ["CMD-SHELL", "gosu postgres pg_isready -q"]
+      start_period: 1m
+
   telegram-notifier:
     image: lorcas/docker-telegram-notifier:latest
     container_name: telegram-notifier
@@ -450,4 +493,6 @@ volumes:
   event-logs:
     driver: local
   plausible-data:
+    driver: local
+  ksinia-pg-data:
     driver: local
