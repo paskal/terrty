@@ -120,6 +120,8 @@ services:
     environment:
       - REMARK_URL=https://remark42.terrty.net
       - SITE=terrty
+      # remark42 is reached only through the nginx container on this compose network
+      - TRUSTED_PROXY=172.18.0.0/16
     volumes:
       - ./private/remark42-data:/srv/var
 
