@@ -1,0 +1,21 @@
+# Tasks of the ksinia-hook container: the deploys of the ksinia.net applications, called from their
+# repositories with a key of their own. nginx sends exactly these task names here
+# (config/nginx/conf.d/hooks.conf).
+tasks:
+  - name: ksinia-cv
+    command: |
+      echo "update ksinia.net/cv/"
+      ssh-agent sh -c 'ssh-add -k && ssh -A opc@terrty.net "cd /home/opc/terrty/private/ksinia && git pull --ff-only && docker compose run --rm build"'
+  - name: er
+    command: |
+      ssh opc@terrty.net "cd /home/opc/terrty && docker compose -f docker-compose-er.yml pull && docker compose -f docker-compose-er.yml up -d && docker exec er-proxy nginx -s reload"
+  # The API sites resolve their upstream per request, so these need no nginx reload. A service
+  # that is not running gets only its image built: it is started by hand, on the live database.
+  - name: erudite-api
+    command: |
+      echo "rebuild erudite-api from the newest commit of its repository"
+      ssh opc@terrty.net 'cd /home/opc/terrty && docker compose build --pull erudite-api && if docker compose ps -q erudite-api | grep -q .; then docker compose up -d erudite-api; else echo "erudite-api is not running, image built only"; fi'
+  - name: melodic-api
+    command: |
+      echo "rebuild melodic-api from the newest commit of its repository"
+      ssh opc@terrty.net 'cd /home/opc/terrty && docker compose build --pull melodic-api && if docker compose ps -q melodic-api | grep -q .; then docker compose up -d melodic-api; else echo "melodic-api is not running, image built only"; fi'

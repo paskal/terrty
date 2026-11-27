@@ -1,16 +1,11 @@
 # A task that recreates a container nginx proxies to ends with an nginx reload: nginx resolves
 # an upstream name once, when it loads its configuration, and a recreated container can come
-# back on another address. The erudite-api and melodic-api sites resolve their upstream per
-# request instead, so their tasks need no reload.
+# back on another address.
 tasks:
   - name: zabbix
     command: |
       echo "update Zabbix after server rebuild"
       ssh opc@terrty.net "cd /home/opc/terrty && docker compose pull zabbix-server zabbix-web zabbix-agent &&  docker compose up -d zabbix-server zabbix-web zabbix-agent && docker exec nginx nginx -s reload"
-  - name: ksinia-cv
-    command: |
-      echo "update ksinia.net/cv/"
-      ssh-agent sh -c 'ssh-add -k && ssh -A opc@terrty.net "cd /home/opc/terrty/private/ksinia && git pull --ff-only && docker compose run --rm build"'
   - name: terrty-cv
     command: |
       echo "update terrty.net/cv/"
@@ -23,17 +18,6 @@ tasks:
     command: |
       echo "update LHCI server after image rebuild"
       ssh opc@terrty.net "cd /home/opc/terrty && docker compose pull lhci && docker compose up -d lhci && docker exec nginx nginx -s reload"
-  - name: er
-    command: |
-      ssh opc@terrty.net "cd /home/opc/terrty && docker compose -f docker-compose-er.yml pull && docker compose -f docker-compose-er.yml up -d && docker exec er-proxy nginx -s reload"
-  - name: erudite-api
-    command: |
-      echo "rebuild erudite-api from the newest commit of its repository"
-      ssh opc@terrty.net "cd /home/opc/terrty && docker compose build --pull erudite-api && docker compose up -d erudite-api"
-  - name: melodic-api
-    command: |
-      echo "rebuild melodic-api from the newest commit of its repository"
-      ssh opc@terrty.net "cd /home/opc/terrty && docker compose build --pull melodic-api && docker compose up -d melodic-api"
   - name: pull-code
     command: |
       echo "update code used for terrty.net"

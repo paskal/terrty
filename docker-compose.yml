@@ -374,6 +374,25 @@ services:
     volumes:
       - ./config/watchdog-hook.yaml:/etc/updater.yml:ro
 
+  # deploy tasks of the ksinia.net applications from config/ksinia-hook.yaml, with a key of their
+  # own, so their repositories cannot trigger the tasks of updater
+  ksinia-hook:
+    image: ghcr.io/umputun/updater:master
+    container_name: ksinia-hook
+    hostname: ksinia-hook
+    restart: always
+    logging: *default-logging
+    # KEY for the hook URL
+    env_file: private/environment/ksinia-hook.env
+    environment:
+      - LISTEN=0.0.0.0:8080
+      - CONF=/etc/updater.yml
+    expose:
+      - "8080"
+    volumes:
+      - ./config/ksinia-hook.yaml:/etc/updater.yml:ro
+      - ./private/updater_ssh_key:/home/app/.ssh/id_rsa
+
   newscope:
     image: ghcr.io/umputun/newscope:master
     container_name: newscope
@@ -470,9 +489,12 @@ services:
       start_period: 1m
 
   # APIs of the ksinia.net applications, built here from their public repositories
-  # (config/erudite-api, config/melodic-api) and reached through nginx only. The updater tasks of
-  # the same names rebuild them from the newest commit.
+  # (config/erudite-api, config/melodic-api) and reached through nginx only. The ksinia-hook tasks
+  # of the same names rebuild them from the newest commit. The profile keeps a plain
+  # `docker compose up -d` from starting them: each is started by name, once its env file holds a
+  # database.
   erudite-api:
+    profiles: [ksinia-apis]
     build: config/erudite-api
     container_name: erudite-api
     hostname: erudite-api
@@ -487,6 +509,7 @@ services:
       - "4000"
 
   melodic-api:
+    profiles: [ksinia-apis]
     build: config/melodic-api
     container_name: melodic-api
     hostname: melodic-api
