@@ -102,6 +102,16 @@ docker exec -u postgres ksinia-pg /docker-entrypoint-initdb.d/app-databases.sh
 SRC_URL=postgres://... DST_URL=postgres://... scripts/pg-copy.sh
 ```
 
+### APIs of the ksinia.net applications
+
+`erudite-api` and `melodic-api` are Node.js backends built on the server from public repositories: `config/erudite-api/Dockerfile` and `config/melodic-api/Dockerfile` fetch the newest commit of the branch and record it in `/app/REVISION`. nginx serves them as `erudite-api.ksinia.net` and `melodic-api.ksinia.net` (`config/nginx/conf.d/ksinia-apis.conf`), with WebSocket upgrades on erudite's `/socket/`. Each reads its database URL and keys from `private/environment/<name>.env`. To build and start one, or to rebuild it from the newest commit:
+
+```shell
+docker compose build --pull erudite-api && docker compose up -d erudite-api
+```
+
+The updater tasks `erudite-api` and `melodic-api` run the same commands. nginx picks up the two sites at its next reload, so after the site file first arrives run `docker exec nginx nginx -t && docker exec nginx nginx -s reload` once; rebuilds need no reload.
+
 ### Deploy hooks
 
 `updater` runs the tasks in `config/updater.yaml` when CI calls its hook URL, and `watchdog-hook` does the same with `config/watchdog-hook.yaml`. Each reads its file once, at start, through a single-file mount that keeps showing the old file after `git pull`. After changing either file, restart its container on the server:
@@ -110,7 +120,7 @@ SRC_URL=postgres://... DST_URL=postgres://... scripts/pg-copy.sh
 docker compose restart updater watchdog-hook
 ```
 
-A task that recreates a container nginx proxies to ends with `nginx -s reload`, because nginx resolves an upstream name only when it loads its configuration.
+A task that recreates a container nginx proxies to ends with `nginx -s reload`, because nginx resolves an upstream name only when it loads its configuration. The ksinia.net API sites resolve theirs per request, so their tasks skip the reload.
 
 ### Zabbix Agent
 

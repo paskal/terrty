@@ -1,6 +1,7 @@
 # A task that recreates a container nginx proxies to ends with an nginx reload: nginx resolves
 # an upstream name once, when it loads its configuration, and a recreated container can come
-# back on another address.
+# back on another address. The erudite-api and melodic-api sites resolve their upstream per
+# request instead, so their tasks need no reload.
 tasks:
   - name: zabbix
     command: |
@@ -25,6 +26,14 @@ tasks:
   - name: er
     command: |
       ssh opc@terrty.net "cd /home/opc/terrty && docker compose -f docker-compose-er.yml pull && docker compose -f docker-compose-er.yml up -d && docker exec er-proxy nginx -s reload"
+  - name: erudite-api
+    command: |
+      echo "rebuild erudite-api from the newest commit of its repository"
+      ssh opc@terrty.net "cd /home/opc/terrty && docker compose build --pull erudite-api && docker compose up -d erudite-api"
+  - name: melodic-api
+    command: |
+      echo "rebuild melodic-api from the newest commit of its repository"
+      ssh opc@terrty.net "cd /home/opc/terrty && docker compose build --pull melodic-api && docker compose up -d melodic-api"
   - name: pull-code
     command: |
       echo "update code used for terrty.net"

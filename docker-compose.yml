@@ -469,6 +469,37 @@ services:
       test: ["CMD-SHELL", "gosu postgres pg_isready -q"]
       start_period: 1m
 
+  # APIs of the ksinia.net applications, built here from their public repositories
+  # (config/erudite-api, config/melodic-api) and reached through nginx only. The updater tasks of
+  # the same names rebuild them from the newest commit.
+  erudite-api:
+    build: config/erudite-api
+    container_name: erudite-api
+    hostname: erudite-api
+    restart: always
+    init: true
+    logging: *default-logging
+    # DATABASE_URL, JWT_SECRET, RESEND_API_KEY, VAPI_KEY and the other variables the app reads
+    env_file: private/environment/erudite-api.env
+    environment:
+      - TZ=UTC
+    expose:
+      - "4000"
+
+  melodic-api:
+    build: config/melodic-api
+    container_name: melodic-api
+    hostname: melodic-api
+    restart: always
+    init: true
+    logging: *default-logging
+    # DATABASE_URL with the pg.ksinia.net name, which the app's TLS check needs; JWT_SECRET
+    env_file: private/environment/melodic-api.env
+    environment:
+      - TZ=UTC
+    expose:
+      - "4000"
+
   telegram-notifier:
     image: lorcas/docker-telegram-notifier:latest
     container_name: telegram-notifier
