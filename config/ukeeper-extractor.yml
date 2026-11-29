@@ -1,0 +1,4 @@
+- EMailClientMask: Outlook.*
+  PartsPath: [1, 0]
+- EMailClientMask: AirMail.*
+  PartsPath: [0]

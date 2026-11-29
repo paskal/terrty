@@ -112,6 +112,25 @@ docker compose build --pull erudite-api && docker compose up -d erudite-api
 
 The `ksinia-hook` tasks `erudite-api` and `melodic-api` rebuild the image and restart the service only when it is already running. nginx picks up the two sites at its next reload, so after the site file first arrives run `docker exec nginx nginx -t && docker exec nginx nginx -s reload` once; rebuilds need no reload.
 
+### ukeeper
+
+`docker-compose-ukeeper.yml` runs [ukeeper-worker](https://github.com/ukeeper/ukeeper-worker) with [ukeeper-readability](https://github.com/ukeeper/ukeeper-readability) and its MongoDB: a link mailed to a Gmail label comes back as the article, and as an EPUB with its pictures when the sender is mapped to a Kindle address. Nothing is published to the outside; mail goes in and out through the Gmail account. Images are built from the two repositories on an arm64 machine and loaded here, tagged `ukeeper-worker:terrty` and `ukeeper-readability:terrty`:
+
+```shell
+docker build --build-arg SKIP_TEST=true -t ukeeper-worker:terrty ~/code/ukeeper-worker
+docker build --build-arg SKIP_TEST=true -t ukeeper-readability:terrty ~/code/ukeeper-readability
+docker save ukeeper-worker:terrty ukeeper-readability:terrty | gzip -1 | ssh terrty 'gunzip | docker load'
+```
+
+Each service reads `private/environment/ukeeper-<service>.env`: the worker its `IMAP_*` (with `IMAP_MAILBOX`, the label) and `SMTP_*` settings with a Gmail app password, readability `MONGO_URI`, `CREDS` and `OPENAI_API_KEY`, MongoDB its root credentials. The worker keeps its state in `private/ukeeper/worker-var/confirm.json`; the `deliver_to` map there sends a sender's articles to a Kindle address. Edit it while the worker is stopped. The directory must belong to uid 1001, the image's app user, so create it before the first start:
+
+```shell
+mkdir -p private/ukeeper/worker-var private/ukeeper/mongo && sudo chown -R 1001:1001 private/ukeeper/worker-var
+docker compose -f docker-compose-ukeeper.yml up -d
+```
+
+The profile `test` adds a mail server without a public port and a mail sink on `127.0.0.1:18025`, for end-to-end runs.
+
 ### Deploy hooks
 
 `updater` runs the tasks in `config/updater.yaml` when CI calls its hook URL. `watchdog-hook` (`config/watchdog-hook.yaml`) and `ksinia-hook` (`config/ksinia-hook.yaml`, the deploys of the ksinia.net applications) do the same with keys of their own, and `config/nginx/conf.d/hooks.conf` sends each task name to its container. Each reads its file once, at start, through a single-file mount that keeps showing the old file after `git pull`. After changing one of them, restart its container on the server:

@@ -1,0 +1,89 @@
+# ukeeper: mail a link to the worker's Gmail label and get the article back, as an EPUB with its
+# pictures for a Kindle address. Mail goes in and out through a Gmail account; images are built from
+# ukeeper/ukeeper-worker and ukeeper/ukeeper-readability and loaded on the host. Setup: README.md, "ukeeper".
+# docker compose -f docker-compose-ukeeper.yml up -d
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  ukeeper-worker:
+    image: ukeeper-worker:terrty
+    container_name: ukeeper-worker
+    hostname: ukeeper-worker
+    restart: always
+    logging: *default-logging
+    depends_on:
+      - ukeeper-readability
+    volumes:
+      # owned by uid 1001, the app user in the image
+      - ./private/ukeeper/worker-var:/srv/var
+      - ./config/ukeeper-extractor.yml:/srv/extractor.yml:ro
+    # IMAP_* (with IMAP_MAILBOX, the label) and SMTP_*: the Gmail account and its app password
+    env_file: private/environment/ukeeper-worker.env
+    environment:
+      - UREADABILITY_URL=http://ukeeper-readability:8080
+      - TZ=Europe/Amsterdam
+
+  # test inbox with no public port, for end-to-end runs: start with --profile test and point
+  # IMAP_ADDRESS=ukeeper-mailserver:993, IMAP_SERVER_NAME=ukeeper.terrty.net, IMAP_INSECURE=true at it
+  ukeeper-mailserver:
+    image: mailserver/docker-mailserver:15
+    container_name: ukeeper-mailserver
+    hostname: ukeeper.terrty.net
+    profiles: ["test"]
+    logging: *default-logging
+    stop_grace_period: 1m
+    volumes:
+      - ./private/ukeeper/mailer/mail-data:/var/mail
+      - ./private/ukeeper/mailer/mail-state:/var/mail-state
+      - ./private/ukeeper/mailer/mail-logs:/var/log/mail
+      - ./private/ukeeper/mailer/config:/tmp/docker-mailserver
+      - /etc/localtime:/etc/localtime:ro
+    environment:
+      - ONE_DIR=1
+      - SSL_TYPE=manual
+      - SSL_CERT_PATH=/tmp/docker-mailserver/ssl/cert.pem
+      - SSL_KEY_PATH=/tmp/docker-mailserver/ssl/key.pem
+      - ENABLE_AMAVIS=0
+      - ENABLE_CLAMAV=0
+      - ENABLE_SPAMASSASSIN=0
+      - ENABLE_FAIL2BAN=0
+      - POSTMASTER_ADDRESS=ukeeper@ukeeper.terrty.net
+      - LOG_LEVEL=info
+
+  ukeeper-readability:
+    image: ukeeper-readability:terrty
+    container_name: ukeeper-readability
+    hostname: ukeeper-readability
+    restart: always
+    logging: *default-logging
+    depends_on:
+      - ukeeper-mongo
+    # MONGO_URI, CREDS, OPENAI_API_KEY
+    env_file: private/environment/ukeeper-readability.env
+
+  ukeeper-mongo:
+    image: mongo:5.0
+    container_name: ukeeper-mongo
+    hostname: ukeeper-mongo
+    restart: always
+    logging: *default-logging
+    # MONGO_INITDB_ROOT_USERNAME, MONGO_INITDB_ROOT_PASSWORD
+    env_file: private/environment/ukeeper-mongo.env
+    volumes:
+      - ./private/ukeeper/mongo:/data/db
+
+  # outgoing mail sink for tests: set SMTP_HOST=ukeeper-mailpit and SMTP_PORT=1025 in the worker env,
+  # start with --profile test, read the mails with
+  # ssh -L 18025:127.0.0.1:18025 terrty, then http://127.0.0.1:18025
+  ukeeper-mailpit:
+    image: axllent/mailpit:v1.30.7
+    container_name: ukeeper-mailpit
+    profiles: ["test"]
+    logging: *default-logging
+    ports:
+      - "127.0.0.1:18025:8025"
