@@ -67,7 +67,7 @@ services:
     env_file: private/environment/ukeeper-readability.env
 
   ukeeper-mongo:
-    image: mongo:5.0
+    image: mongo:9.0
     container_name: ukeeper-mongo
     hostname: ukeeper-mongo
     restart: always
@@ -81,7 +81,7 @@ services:
   # start with --profile test, read the mails with
   # ssh -L 18025:127.0.0.1:18025 terrty, then http://127.0.0.1:18025
   ukeeper-mailpit:
-    image: axllent/mailpit:v1.30.7
+    image: axllent/mailpit:v1.34.0
     container_name: ukeeper-mailpit
     profiles: ["test"]
     logging: *default-logging
