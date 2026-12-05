@@ -114,7 +114,7 @@ The `ksinia-hook` tasks `erudite-api` and `melodic-api` rebuild the image and re
 
 ### ukeeper
 
-`docker-compose-ukeeper.yml` runs [ukeeper-worker](https://github.com/ukeeper/ukeeper-worker) with [ukeeper-readability](https://github.com/ukeeper/ukeeper-readability) and its MongoDB: a link mailed to a Gmail label comes back as the article, and as an EPUB with its pictures when the sender is mapped to a Kindle address. Nothing is published to the outside; mail goes in and out through the Gmail account. Images are built from the two repositories on an arm64 machine and loaded here, tagged `ukeeper-worker:terrty` and `ukeeper-readability:terrty`:
+`docker-compose-ukeeper.yml` runs [ukeeper-worker](https://github.com/ukeeper/ukeeper-worker) with [ukeeper-readability](https://github.com/ukeeper/ukeeper-readability) and its MongoDB: a link mailed to a Gmail label comes back as the article, and as an EPUB with its pictures when the sender is mapped to a Kindle address. Mail goes in and out through the Gmail account. The worker also serves a site at `ukeeper.terrty.net` through nginx (`config/nginx/conf.d/ukeeper.terrty.net.conf`): a setup page and a bookmarklet that sends the open page to the sender's Kindle. Images are built from the two repositories on an arm64 machine and loaded here, tagged `ukeeper-worker:terrty` and `ukeeper-readability:terrty`:
 
 ```shell
 docker build --build-arg SKIP_TEST=true -t ukeeper-worker:terrty ~/code/ukeeper-worker

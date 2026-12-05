@@ -24,9 +24,14 @@ services:
       - ./config/ukeeper-extractor.yml:/srv/extractor.yml:ro
     # IMAP_* (with IMAP_MAILBOX, the label) and SMTP_*: the Gmail account and its app password
     env_file: private/environment/ukeeper-worker.env
+    # finishes the pages it took from the site before it stops, up to 7 minutes
+    stop_grace_period: 8m
     environment:
       - UREADABILITY_URL=http://ukeeper-readability:8080
       - TZ=Europe/Amsterdam
+      # the site behind nginx, config/nginx/conf.d/ukeeper.terrty.net.conf
+      - HTTP_LISTEN=:8080
+      - SITE_URL=https://ukeeper.terrty.net
 
   # test inbox with no public port, for end-to-end runs: start with --profile test and point
   # IMAP_ADDRESS=ukeeper-mailserver:993, IMAP_SERVER_NAME=ukeeper.terrty.net, IMAP_INSECURE=true at it
