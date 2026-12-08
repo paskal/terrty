@@ -4,8 +4,8 @@
 tasks:
   - name: ksinia-cv
     command: |
-      echo "update ksinia.net/cv/"
-      ssh-agent sh -c 'ssh-add -k && ssh -A opc@terrty.net "cd /home/opc/terrty/private/ksinia && git pull --ff-only && docker compose run --rm build"'
+      echo "update ksinia.net/cv/, the HTML and then the PDF printed from it"
+      ssh-agent sh -c 'ssh-add -k && ssh -A opc@terrty.net "cd /home/opc/terrty/private/ksinia && git pull --ff-only && docker compose run --rm build && docker compose run --rm build-pdf"'
   - name: er
     command: |
       ssh opc@terrty.net "cd /home/opc/terrty && docker compose -f docker-compose-er.yml pull && docker compose -f docker-compose-er.yml up -d && docker exec er-proxy nginx -s reload"
