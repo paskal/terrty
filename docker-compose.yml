@@ -122,6 +122,8 @@ services:
       - SITE=terrty
       # remark42 is reached only through the nginx container on this compose network
       - TRUSTED_PROXY=172.18.0.0/16
+      # a comment with a link waits for the admin's approval until its author has one published
+      - PREMODERATION=links
     volumes:
       - ./private/remark42-data:/srv/var
 
